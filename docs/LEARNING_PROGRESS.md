@@ -1,12 +1,12 @@
 # Knowvia learning and implementation progress
 
-Last observed: 2026-11-30
+Last observed: 2026-12-01
 
 ## Current position
 
 - Roadmap phase: Phase 3 — Relational data and persistent CRUD.
 - Current milestone: Week 5 — PostgreSQL and data modeling.
-- Status: Six-table draft accepted in `docs/DATA_MODEL.md` (users, knowledge_bases, memberships, documents, conversations, messages). Next: representative SQL + confirm each index's query need. No Prisma yet.
+- Status: Six-table draft accepted; interactive SQL teaching passed (SELECT/WHERE, UNIQUE vs indexes + leftmost prefix, JOIN/LEFT JOIN, COUNT, message ORDER BY, LIMIT/OFFSET, create-KB transaction). Next: run representative SQL against a real Postgres (or equivalent) for acceptance evidence. No Prisma yet.
 - Deferred reminder: Week 1+2 concept review postponed to **this weekend** (user request 2026-11-25).
 
 ## Observed implementation
@@ -74,9 +74,15 @@ Observed on 2026-11-05:
 
 - Code inspection 2026-11-30: third header click resets sort to `updatedAt` + `desc`. `findAll` compares numbers with subtraction and strings with `localeCompare`.
 
+## Latest checks — 2026-12-01
+
+- Interactive Week 5 tutoring with user: UNIQUE vs single-column indexes, leftmost prefix, JOIN vs LEFT JOIN, COUNT(*) returns 0 (not NULL) when no rows, messages scoped by conversation_id (no knowledge_base_id on messages), pagination LIMIT/OFFSET formula, create-KB needs transaction for knowledge_bases + memberships owner row.
+- User correctly rewrote membership→users JOIN, accessible-KB JOIN, and explained why UNIQUE (user_id, knowledge_base_id) is not enough alone for knowledge_base_id-only member lists.
+- Acceptance still open: representative SQL has not been executed against a live database in this check (concept-verified only).
+
 ## Current next task
 
-Week 5: practice representative SQL against the model in `docs/DATA_MODEL.md` (membership list, document counts, conversation messages, list pagination sketch); confirm each stated index. Do not add Prisma until SQL practice passes review.
+Week 5: execute representative SQL on Postgres against the model in `docs/DATA_MODEL.md` and record observed results; then mark index choices confirmed. Do not add Prisma until that evidence exists.
 
 ## Current milestone acceptance
 
@@ -109,9 +115,15 @@ Week 4:
 - [x] The frontend renders stable error codes without parsing arbitrary strings. (`request` reads `code`; 404 / `KB_NOT_FOUND` becomes `NotFoundError`; visible text still uses `message`)
 - [x] Every implemented endpoint is callable from the generated API documentation. (Swagger UI at `/api`; user executed list and get; remaining routes are on the same generated document)
 
+Week 5:
+
+- [x] The entity relationships and constraints are documented and explainable. (`docs/DATA_MODEL.md` + interactive review 2026-12-01)
+- [ ] Representative SQL queries return the intended results. (concept-verified with user; not yet executed on a live database)
+- [x] Index choices have a stated query need. (reviewed with user: leftmost prefix; UNIQUE vs `memberships(knowledge_base_id)`, etc.)
+
 ## Active blockers
 
-None. Week 4 work is locally actionable.
+None. Week 5 remaining work is running SQL on Postgres for evidence.
 
 ## Learning record
 
@@ -136,6 +148,10 @@ None. Week 4 work is locally actionable.
 - Messages belong to conversations; conversations belong to knowledge bases. Index `documents(knowledge_base_id)` for per-KB document lists. Multi-row creates need transactions.
 - `object_key` is the object-storage locker key; file bytes stay out of Postgres. `messages.role` marks speaker (user/assistant), distinct from membership roles. Message body column is `content`.
 - Representative reads: memberships⋈knowledge_bases for accessible KB names; `COUNT(*)` on documents by `knowledge_base_id`; messages by `conversation_id` ordered by `created_at`.
+- Composite UNIQUE `(user_id, knowledge_base_id)` prevents duplicate pairs and helps filters on leftmost `user_id`; `knowledge_base_id`-only member lists need an index whose leftmost column is `knowledge_base_id`.
+- `JOIN` keeps only matched pairs; `LEFT JOIN` keeps the left row and fills right columns with NULL when unmatched. Pick the joined table by which display field is missing.
+- `COUNT(*)` over zero matching rows returns one row with value 0, not NULL and not an empty result set. Indexes affect speed, not correctness of the count.
+- Pagination needs stable `ORDER BY`; `OFFSET = (page - 1) * pageSize`. Creating a knowledge base must transactionally insert both `knowledge_bases` and the owner `memberships` row.
 
 ## Maintenance rules
 
