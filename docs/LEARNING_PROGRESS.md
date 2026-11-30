@@ -1,12 +1,12 @@
 # Knowvia learning and implementation progress
 
-Last observed: 2026-11-27
+Last observed: 2026-11-30
 
 ## Current position
 
 - Roadmap phase: Phase 3 — Relational data and persistent CRUD.
 - Current milestone: Week 5 — PostgreSQL and data modeling.
-- Status: Week 4 API contracts accepted from code inspection plus user Swagger checks. Next: model the relational tables before installing Prisma.
+- Status: Six-table draft accepted in `docs/DATA_MODEL.md` (users, knowledge_bases, memberships, documents, conversations, messages). Next: representative SQL + confirm each index's query need. No Prisma yet.
 - Deferred reminder: Week 1+2 concept review postponed to **this weekend** (user request 2026-11-25).
 
 ## Observed implementation
@@ -72,9 +72,11 @@ Observed on 2026-11-05:
 
 - Code inspection 2026-11-27: Zod create/update/list schemas, global validation pipe with `VALIDATION_ERROR`, Service 404 uses `KB_NOT_FOUND`, list returns `{ items, total, page, pageSize }`, Swagger UI mounted at `/api` before `listen`. Frontend list sends `page`/`pageSize`/`q` and pages with `total`. `request` branches on `code` / status, and displays `message`.
 
+- Code inspection 2026-11-30: third header click resets sort to `updatedAt` + `desc`. `findAll` compares numbers with subtraction and strings with `localeCompare`.
+
 ## Current next task
 
-Week 5: draw the tables for users, knowledge bases, memberships, documents, conversations, and messages, including keys and relationships. Do not add Prisma until the model is explainable. Weekend reminder: Week 1+2 concept review is still deferred.
+Week 5: practice representative SQL against the model in `docs/DATA_MODEL.md` (membership list, document counts, conversation messages, list pagination sketch); confirm each stated index. Do not add Prisma until SQL practice passes review.
 
 ## Current milestone acceptance
 
@@ -128,6 +130,12 @@ None. Week 4 work is locally actionable.
 - List responses need `items` and `total`. The page number belongs in the TanStack Query key, so changing pages fetches a different cache entry.
 - Swagger UI can refuse a value before any HTTP request is sent. A Server response block means Nest handled it.
 - Controller methods receive already-validated input and call the service. Existence checks stay beside the data lookup.
+- Primary keys are stable row identities; foreign keys enforce that referenced rows exist.
+- User↔knowledge-base access with roles is many-to-many via `memberships`; `owner_id` alone cannot store multiple members.
+- `UNIQUE(user_id, knowledge_base_id)` allows one membership row per pair; role changes use UPDATE, not a second INSERT.
+- Messages belong to conversations; conversations belong to knowledge bases. Index `documents(knowledge_base_id)` for per-KB document lists. Multi-row creates need transactions.
+- `object_key` is the object-storage locker key; file bytes stay out of Postgres. `messages.role` marks speaker (user/assistant), distinct from membership roles. Message body column is `content`.
+- Representative reads: memberships⋈knowledge_bases for accessible KB names; `COUNT(*)` on documents by `knowledge_base_id`; messages by `conversation_id` ordered by `created_at`.
 
 ## Maintenance rules
 

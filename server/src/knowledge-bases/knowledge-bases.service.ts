@@ -47,7 +47,9 @@ export class KnowledgeBasesService {
             const right = b[sortBy];
 
             // 升序比较结果,localeCompare 本身就会返回负数 / 0 / 正数，正好给 sort 用。
-            const cmp = String(left).localeCompare(String(right))
+            const cmp = typeof left === 'number' && typeof right === 'number' 
+                ? left - right
+                :  String(left).localeCompare(String(right));
 
             return sortOrder === 'asc' ? cmp : -cmp;
         })

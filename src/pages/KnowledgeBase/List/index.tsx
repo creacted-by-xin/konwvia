@@ -292,8 +292,9 @@ function KnowledgeBaseList() {
                         const field = currentSorter?.field;
                         const order = currentSorter?.order;
 
-                        const nextSortBy = field === 'documentCount' || 'createdAt' || 'updatedAt' ? field : sortBy;
-                        const nextSortOrder = order === 'ascend' ? 'asc' : order === 'descend' ? 'desc' : sortOrder;
+                        const canceled = order !== 'ascend' && order !== 'descend';
+                        const nextSortBy = canceled? 'updatedAt' : field === 'documentCount' || field === 'createdAt' || field === 'updatedAt' ? field : sortBy;
+                        const nextSortOrder = order === 'ascend' ? 'asc' : order === 'descend' ? 'desc' : 'desc';
                         const sortChanged = nextSortBy !== sortBy || nextSortOrder !== sortOrder;
 
                         setSortBy(nextSortBy)
