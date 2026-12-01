@@ -149,7 +149,13 @@ Member pages load `memberships` **JOIN** `users`:
 
 Changing a role updates `memberships.role` for that `(user_id, knowledge_base_id)`.
 
-## Still open for Week 5 acceptance
+## Week 5 SQL scripts
 
-- Practice representative SQL (membership lists, document counts, search/pagination sketches).
-- Confirm every index above against a stated query need when reviewing with the user.
+Executable scripts (schema, seed, representative queries):
+
+- `docs/sql/01_schema.sql`
+- `docs/sql/02_seed.sql`
+- `docs/sql/03_queries.sql`
+- Run notes: `docs/sql/README.md`
+
+Observed on 2026-12-01 against Docker Compose service `db` (`postgres:16-alpine`): S1 returned 产品手册 + 公开 FAQ; S2 `doc_count=12`; S3 four messages for conversation 42 in time order; S4 page-2 `LIMIT 10 OFFSET 10` returned `b.pdf` then `a.pdf`.

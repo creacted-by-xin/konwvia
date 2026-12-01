@@ -1,0 +1,21 @@
+# Local Postgres for Week 5 SQL practice (Prisma comes in Week 6).
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: knowvia-db
+    environment:
+      POSTGRES_USER: knowvia
+      POSTGRES_PASSWORD: knowvia
+      POSTGRES_DB: knowvia
+    ports:
+      - "5432:5432"
+    volumes:
+      - knowvia_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knowvia -d knowvia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  knowvia_pg_data:

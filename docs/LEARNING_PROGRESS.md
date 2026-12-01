@@ -5,9 +5,9 @@ Last observed: 2026-12-01
 ## Current position
 
 - Roadmap phase: Phase 3 — Relational data and persistent CRUD.
-- Current milestone: Week 5 — PostgreSQL and data modeling.
-- Status: Six-table draft accepted; interactive SQL teaching passed (SELECT/WHERE, UNIQUE vs indexes + leftmost prefix, JOIN/LEFT JOIN, COUNT, message ORDER BY, LIMIT/OFFSET, create-KB transaction). Next: run representative SQL against a real Postgres (or equivalent) for acceptance evidence. No Prisma yet.
-- Deferred reminder: Week 1+2 concept review postponed to **this weekend** (user request 2026-11-25).
+- Current milestone: Week 6 — Prisma and persistence.
+- Status: Week 5 accepted and user can recreate DB (compose up, schema/seed/query via docker cp + psql -f). Next: Week 6 Prisma — map DATA_MODEL, migrations/seed, replace in-memory KB persistence.
+- Deferred reminder: Week 1–5 concept review scheduled for **Sunday 2026-12-06** (user request 2026-12-01; earlier Week 1+2 review from 2026-11-25 is included).
 
 ## Observed implementation
 
@@ -78,11 +78,13 @@ Observed on 2026-11-05:
 
 - Interactive Week 5 tutoring with user: UNIQUE vs single-column indexes, leftmost prefix, JOIN vs LEFT JOIN, COUNT(*) returns 0 (not NULL) when no rows, messages scoped by conversation_id (no knowledge_base_id on messages), pagination LIMIT/OFFSET formula, create-KB needs transaction for knowledge_bases + memberships owner row.
 - User correctly rewrote membership→users JOIN, accessible-KB JOIN, and explained why UNIQUE (user_id, knowledge_base_id) is not enough alone for knowledge_base_id-only member lists.
-- Acceptance still open: representative SQL has not been executed against a live database in this check (concept-verified only).
+- Docker Desktop installed after `wsl --install` + reboot. Direct `docker.io` pull timed out; `docker.m.daocloud.io/library/postgres:16-alpine` pull succeeded and was tagged as `postgres:16-alpine`.
+- `docker compose up -d` started `knowvia-db` healthy on `5432`. Applied `docs/sql/01_schema.sql` + `02_seed.sql` + `03_queries.sql`.
+- Observed query results: S1 names `产品手册`, `公开 FAQ`; S2 `doc_count=12`; S3 four messages for conversation 42 ordered by `created_at`; S4 page 2 returned `b.pdf`, `a.pdf`.
 
 ## Current next task
 
-Week 5: execute representative SQL on Postgres against the model in `docs/DATA_MODEL.md` and record observed results; then mark index choices confirmed. Do not add Prisma until that evidence exists.
+Week 6: introduce Prisma against the running Postgres, map `docs/DATA_MODEL.md` into a schema, add migrations/seed, and replace the in-memory knowledge-base repository with persistent CRUD.
 
 ## Current milestone acceptance
 
@@ -92,14 +94,14 @@ Week 1:
 - [x] Lint passes.
 - [x] Core form and page handlers use explicit safe types instead of `any`.
 - [x] Repeated mock knowledge-base data has one typed source of truth.
-- [ ] Week 1 concepts and important fixes have been reviewed with the user. (deferred to this weekend)
+- [ ] Week 1 concepts and important fixes have been reviewed with the user. (scheduled Sunday 2026-12-06, with Weeks 2–5)
 
 Week 2:
 
 - [x] Pages no longer import business data arrays directly.
 - [x] Refresh, browser back/forward, and invalid identifiers behave predictably. (code-verified; dedicated browser click-through not separately reported)
 - [x] Query invalidation refreshes a changed list. (user browser-confirmed create→list refresh)
-- [ ] Week 2 concepts reviewed with the user. (deferred to this weekend)
+- [ ] Week 2 concepts reviewed with the user. (scheduled Sunday 2026-12-06, with Weeks 1 and 3–5)
 
 Week 3:
 
@@ -118,12 +120,12 @@ Week 4:
 Week 5:
 
 - [x] The entity relationships and constraints are documented and explainable. (`docs/DATA_MODEL.md` + interactive review 2026-12-01)
-- [ ] Representative SQL queries return the intended results. (concept-verified with user; not yet executed on a live database)
+- [x] Representative SQL queries return the intended results. (Docker Postgres 2026-12-01: S1–S4 matched seed expectations)
 - [x] Index choices have a stated query need. (reviewed with user: leftmost prefix; UNIQUE vs `memberships(knowledge_base_id)`, etc.)
 
 ## Active blockers
 
-None. Week 5 remaining work is running SQL on Postgres for evidence.
+None. Week 5 complete. Local `knowvia-db` was removed so the user can recreate it; Week 6 still needs Postgres via `docker compose up` before Prisma.
 
 ## Learning record
 
@@ -152,6 +154,12 @@ None. Week 5 remaining work is running SQL on Postgres for evidence.
 - `JOIN` keeps only matched pairs; `LEFT JOIN` keeps the left row and fills right columns with NULL when unmatched. Pick the joined table by which display field is missing.
 - `COUNT(*)` over zero matching rows returns one row with value 0, not NULL and not an empty result set. Indexes affect speed, not correctness of the count.
 - Pagination needs stable `ORDER BY`; `OFFSET = (page - 1) * pageSize`. Creating a knowledge base must transactionally insert both `knowledge_bases` and the owner `memberships` row.
+- Docker Hub may be unreachable; a mirror pull + local tag can unblock `postgres:16-alpine`. Compose maps host `5432` to the container; schema/seed/query scripts under `docs/sql/` are the Week 5 executable contract.
+- Prisma runs inside the Nest process and turns client calls into SQL. PostgreSQL stores the rows, so restarting Nest leaves them in place while the database container is still up.
+- `prisma.knowledgeBase.create` sends one `INSERT`. PostgreSQL checks the foreign key inside that statement. A missing `owner_id` fails the statement and does not leave a `knowledge_bases` row. TypeScript still accepts `ownerId: 99999` because it is a number.
+- An already-applied migration is not re-run when its file is edited. Adding a column is a new migration (`ALTER TABLE`). Replaying migrations on an empty database recreates the table shape only, not existing rows such as 「产品手册」.
+- Migrations create empty tables. Seed inserts development rows after migrations, users before knowledge bases so `owner_id` satisfies the foreign key. Restarting Nest does not restore missing seed rows, and it does not remove rows already stored in PostgreSQL.
+- Creating a knowledge base writes `knowledge_bases` and an owner `memberships` row. Without a transaction, a failed second insert leaves the knowledge base behind. A rollback removes both writes from that attempt.
 
 ## Maintenance rules
 
