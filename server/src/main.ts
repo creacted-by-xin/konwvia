@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { StandardSchemaValidationPipe, BadRequestException } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import "dotenv/config.js"; // 让 process.env 里有 .env 的内容
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

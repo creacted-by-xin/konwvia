@@ -1,13 +1,13 @@
 # Knowvia learning and implementation progress
 
-Last observed: 2026-12-01
+Last observed: 2026-12-04
 
 ## Current position
 
 - Roadmap phase: Phase 3 — Relational data and persistent CRUD.
 - Current milestone: Week 6 — Prisma and persistence.
-- Status: Week 5 accepted and user can recreate DB (compose up, schema/seed/query via docker cp + psql -f). Next: Week 6 Prisma — map DATA_MODEL, migrations/seed, replace in-memory KB persistence.
-- Deferred reminder: Week 1–5 concept review scheduled for **Sunday 2026-12-06** (user request 2026-12-01; earlier Week 1+2 review from 2026-11-25 is included).
+- Status: Week 6 accepted on 2026-12-04. Prisma 7.10.1 persistence is in place: migrations + seed recreate `knowledge_bases` 5「产品手册」 (`documentCount` 12) and 6「公开 FAQ」 (`documentCount` 1); Nest restart keeps rows; create/delete use transactions. User also applied a follow-up migration adding Week 5 CHECK constraints; `psql` insert of `visibility = '公开'` failed with `violates check constraint "knowledge_bases_visibility_check"`. Next roadmap milestone is Week 7 authentication unless the user reprioritizes.
+- Deferred reminder: Week 1–5 concept review scheduled for **Sunday 2026-12-06** (user request 2026-12-01; earlier Week 1+2 review from 2026-11-25 is included). User on 2026-12-04 chose to rest first and review over the weekend before Week 7.
 
 ## Observed implementation
 
@@ -176,6 +176,35 @@ None. Week 5 complete. Local `knowvia-db` was removed so the user can recreate i
 - A Prisma relation needs both sides. `knowledge_bases.owner_id` is the foreign-key column. If `User` has no matching `KnowledgeBase[]` field, `prisma migrate dev` stops before creating the tables.
 - `knowledgeBases KnowledgeBase[]` on `User` does not add a column to `users`. Each knowledge base keeps its own id and its `owner_id` on `knowledge_bases`.
 - Listing the knowledge bases a user owns queries `knowledge_bases` with `WHERE owner_id = ?`. That Prisma array field is only this lookup path.
+- Knowledge bases a user can access come from `memberships` joined to `knowledge_bases` with `WHERE memberships.user_id = ?`. User 7 owns only 「产品手册」 via `owner_id`, and also reaches 「公开 FAQ」 through an editor membership.
+- `@@unique([userId, knowledgeBaseId])` rejects a second membership for the same pair. The existing owner row stays, and the new row is not inserted. `@relation` adds a foreign key on the existing `user_id` column and does not add a column named `user`.
+- A relation name such as `"KnowledgeBaseOwner"` only pairs `User.ownedKnowledgeBases` with `KnowledgeBase.owner`. It is not a column or table. Two foreign keys from `knowledge_bases` to `users` need two names, or `prisma migrate dev` stops before writing `CREATE TABLE`.
+- For 「产品手册」 with `owner_id = 7` and `updated_by = 8`, 小明's `ownedKnowledgeBases` follows `owner_id` and includes that row. 小明's `updatedKnowledgeBases` follows `updated_by` and does not.
+- `visibility String` generates `TEXT NOT NULL` only. Without a handwritten `CHECK`, `visibility = '公开'` is stored. Prisma does not copy the check from `docs/sql/01_schema.sql`.
+- Adding that `CHECK` in a later migration fails while a row still stores 「公开」. The row remains, and the column stays without the check.
+- After existing rows are updated to `public` or `private`, the new migration can add the `CHECK`. A later insert of 「公开」 is rejected and does not remove the valid 「产品手册」 row.
+- `KnowledgeBasesService` still pushes new rows into its in-memory array. A create from the page is not written to PostgreSQL, so restarting Nest drops it. Seed rows stay in the database.
+- The page reads `this.items`, so it shows the hardcoded `2John Brown` row and not the seeded 「产品手册」. `psql` shows the opposite, because those names were never inserted into each other's store.
+- After `findAll` and `create` use Prisma, the page and `psql` both see seeded rows and newly created rows. Restarting Nest no longer drops a created knowledge base. The hardcoded `2John Brown` row disappears because it is not in PostgreSQL.
+- Generating the Prisma Client from `schema.prisma` makes `prisma.knowledgeBase.create` compile. Without a migration, PostgreSQL has no `knowledge_bases` table, so that call fails and the row is not stored.
+- Saving `schema.prisma` alone does not generate that client or create tables. The client method exists only after generation, and `knowledge_bases` exists only after the migration SQL runs.
+- `npx prisma generate` writes the TypeScript client and does not create tables, so it can run while Postgres is stopped. `npx prisma migrate dev` connects, writes and runs the SQL, then generates the client again.
+- `DATABASE_URL` chooses the database. A wrong port still lets `prisma generate` succeed, but `prisma migrate dev` cannot connect, so `localhost:5432/knowvia` never receives `knowledge_bases`.
+- `npx prisma db seed` inserts rows after the tables exist. Migrate alone leaves `knowledge_bases` empty. Seeding before the migration fails because the table does not exist, and the user row is not stored.
+- Week 6 does not run `docs/sql/01_schema.sql`. The database is started with `docker compose up`, and Prisma migrations create the tables.
+- After migrate, seed before switching the service. With an empty table, both the page and `psql` miss 「产品手册」. The working order is compose up, migrate, seed, then Prisma-backed `create` and `findAll`.
+- `prisma migrate dev` needs `schema.prisma` and `DATABASE_URL` first. Without them it does not write a `CREATE TABLE` migration, and `knowledge_bases` does not appear.
+- A missing `schema.prisma` stops migrate with a file-not-found error before any connection. A missing `DATABASE_URL` also stops before connecting and writes no migration file.
+- A wrong port is different: Prisma does try to connect, the connection fails, and no table is created. In both the missing-variable case and the wrong-port case, `knowledge_bases` does not appear.
+- `datasource` plus `DATABASE_URL` selects the database. `generator client` selects the TypeScript client. Without that generator block, Prisma stops before writing `knowledgeBase.create` and before creating `knowledge_bases`.
+- A relation such as `owner User` requires `model User` in the same `schema.prisma`. If that model is missing, migrate stops before connecting and does not create `knowledge_bases`.
+- One missing model fails the whole schema. If `Message` points at `Conversation` and that model is absent, Prisma does not create the other models either, including `users` and `knowledge_bases`.
+- Every relation must be written on both models. If `Message` points at `Conversation` but `Conversation` has no `messages Message[]`, migrate stops before creating any table, including `users`.
+- The first `schema.prisma` needs `generator client`, `datasource db`, and all six models. A relation target or either side of a relation that is missing fails the whole file, so no table is created.
+- Without `@@map("users")`, Prisma creates a table named `"User"`, the model name. `SELECT * FROM users` does not see it. Each model needs `@@map` to the Week 5 table name, and snake_case columns need `@map`.
+- An unquoted mixed-case name is folded to lowercase, so `KnowledgeBase` is looked up as `knowledgebase`. The Prisma table without `@@map` is `"KnowledgeBase"` and is selected with quotes.
+- `prisma migrate dev` on a non-empty database that has no `_prisma_migrations` history stops before `CREATE TABLE`. Existing rows such as 「产品手册」 stay. Week 6 starts from `docker compose down -v`, which deletes the `knowvia_pg_data` volume.
+- Prisma 7 reads `DATABASE_URL` from `prisma.config.ts` after `import "dotenv/config"`. The URL is `postgresql://用户名:密码@主机:端口/数据库名`. A final segment of `database` looks for a database named `database`, while this compose file creates `knowvia`.
 
 ## Maintenance rules
 

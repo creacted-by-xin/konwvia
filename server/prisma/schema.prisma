@@ -1,0 +1,99 @@
+// 使用 Prisma 7 的客户端生成器
+// output 是生成目录,这段只生成代码，不建表
+generator client {
+    provider = "prisma-client"
+    output = "../src/generated/prisma"
+}
+
+// datasource 告诉 Prisma 目标库是 PostgreSQL
+datasource db {
+
+    provider = "postgresql"
+}
+
+model User {
+  id           BigInt   @id @default(autoincrement())
+  account      String   @unique
+  displayName  String   @map("display_name")
+  email        String?  @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  ownedKnowledgeBases   KnowledgeBase[] @relation("KnowledgeBaseOwner")
+  updatedKnowledgeBases KnowledgeBase[] @relation("KnowledgeBaseUpdatedBy")
+  memberships           Membership[]
+  documents             Document[]      @relation("DocumentCreatedBy")
+  conversations         Conversation[]  @relation("ConversationCreatedBy")
+  @@map("users")
+}
+
+
+model KnowledgeBase {
+  id          BigInt   @id @default(autoincrement())
+  name        String
+  description String?
+  visibility  String
+  ownerId     BigInt   @map("owner_id")
+  updatedById BigInt?  @map("updated_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  owner     User  @relation("KnowledgeBaseOwner", fields: [ownerId], references: [id])
+  updatedBy User? @relation("KnowledgeBaseUpdatedBy", fields: [updatedById], references: [id])
+  memberships   Membership[]
+  documents     Document[]
+  conversations Conversation[]
+  @@map("knowledge_bases")
+}
+
+model Membership {
+  id              BigInt   @id @default(autoincrement())
+  userId          BigInt   @map("user_id")
+  knowledgeBaseId BigInt   @map("knowledge_base_id")
+  role            String
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user          User          @relation(fields: [userId], references: [id])
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id])
+  @@unique([userId, knowledgeBaseId])
+  @@index([userId], map: "memberships_user_id_idx")
+  @@index([knowledgeBaseId], map: "memberships_knowledge_base_id_idx")
+  @@map("memberships")
+}
+model Document {
+  id              BigInt   @id @default(autoincrement())
+  fileName        String   @map("file_name")
+  knowledgeBaseId BigInt   @map("knowledge_base_id")
+  type            String
+  size            BigInt
+  status          String
+  objectKey       String   @map("object_key")
+  createdById     BigInt   @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id])
+  createdBy     User          @relation("DocumentCreatedBy", fields: [createdById], references: [id])
+  @@index([knowledgeBaseId], map: "documents_knowledge_base_id_idx")
+  @@map("documents")
+}
+model Conversation {
+  id              BigInt   @id @default(autoincrement())
+  knowledgeBaseId BigInt   @map("knowledge_base_id")
+  title           String
+  createdById     BigInt   @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id])
+  createdBy     User          @relation("ConversationCreatedBy", fields: [createdById], references: [id])
+  messages      Message[]
+  @@index([knowledgeBaseId], map: "conversations_knowledge_base_id_idx")
+  @@map("conversations")
+}
+model Message {
+  id             BigInt   @id @default(autoincrement())
+  conversationId BigInt   @map("conversation_id")
+  role           String
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  @@index([conversationId, createdAt], map: "messages_conversation_id_created_at_idx")
+  @@map("messages")
+}
