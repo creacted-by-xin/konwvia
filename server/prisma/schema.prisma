@@ -11,11 +11,23 @@ datasource db {
     provider = "postgresql"
 }
 
+model Session {
+    id String @id
+    userId BigInt @map("user_id")
+    expiresAt DateTime @map("expires_at") @db.Timestamptz
+    createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+    user User @relation(fields: [userId], references: [id])
+    // <表名>_<列名>_idx
+    // 索引就像一本厚书最前面的「目录」，它告诉数据库如何快速找到你想要的数据。索引可以大幅度提高查询速度，尤其是在数据量大的情况下。
+    @@index([userId], map: "sessions_user_id_idx")
+    @@map("sessions")
+}
+
 model User {
   id           BigInt   @id @default(autoincrement())
   account      String   @unique
   displayName  String   @map("display_name")
-  email        String?  @unique
+  email        String? 
   passwordHash String   @map("password_hash")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -24,6 +36,7 @@ model User {
   memberships           Membership[]
   documents             Document[]      @relation("DocumentCreatedBy")
   conversations         Conversation[]  @relation("ConversationCreatedBy")
+  sessions              Session[] 
   @@map("users")
 }
 

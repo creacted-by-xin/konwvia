@@ -83,8 +83,9 @@ Document processing can outlive an HTTP request and can fail transiently. A queu
 
 ## ADR-007 — Use server-backed browser authentication
 
-- Status: Planned
+- Status: Accepted
 - Date: 2026-11-01
+- Accepted in practice: 2026-12-10 (Week 7)
 
 ### Decision
 
@@ -93,6 +94,19 @@ Replace the current mock `localStorage` token with server-backed authentication 
 ### Rationale
 
 The current token is only a UI prototype. Browser authentication must prevent JavaScript from directly reading long-lived credentials and must support server-enforced invalidation and authorization.
+
+## ADR-010 — Use PostgreSQL-backed sessions with an HttpOnly SameSite=Lax cookie
+
+- Status: Accepted
+- Date: 2026-12-10
+
+### Decision
+
+Implement ADR-007 using a PostgreSQL `sessions` table keyed by a 32-byte cryptographically random hex `id` (`knowvia_sid` cookie, `HttpOnly`, `SameSite=Lax`, `Path=/`, 7-day `Max-Age`, `Secure` in production), paired with `bcryptjs` password hashing and a NestJS `AuthGuard`.
+
+### Rationale
+
+Database-backed sessions support immediate server-side logout/revocation without adding JWT refresh-token rotation or Redis complexity during Week 7. Because session lookup is encapsulated in the auth service, migrating session storage to Redis later requires no frontend or controller changes.
 
 ## ADR-008 — Stream model answers with Server-Sent Events
 

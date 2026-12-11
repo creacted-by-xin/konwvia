@@ -34,3 +34,4 @@ export const listKnowledgeBasesQuerySchema = z.object({
 })
 
 export type listKnowledgeBasesQueryDto= z.infer<typeof listKnowledgeBasesQuerySchema>;
+

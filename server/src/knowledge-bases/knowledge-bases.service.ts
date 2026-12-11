@@ -8,32 +8,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class KnowledgeBasesService {
     constructor(private readonly prisma: PrismaService) { }
 
-    // 内存数据库：先用数组顶替真正的 PostgreSQL；private 表示只有这个 Service 能直接改它
-    private readonly items = [
-        {
-            id: 1,
-            name: '2John Brown',
-            description: '2New York No. 1 Lake Park',
-            documentCount: 32,
-            createdBy: '小王',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        },
-        {
-            id: 2,
-            name: '2Jim Green',
-            description: '2New York No. 1 Lake Park',
-            documentCount: 30,
-            createdBy: '小红',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        }
-    ];
-
     // 查询所有
     async findAll(query: listKnowledgeBasesQueryDto) {
         const { page, pageSize, q, sortBy, sortOrder } = query;
-        const keyword = q?.toLowerCase();
+        const keyword = q?.trim();
 
         // where 条件：如果有 keyword，
         // 就用它去过滤 name 或 description；否则就是空对象，表示不过滤
@@ -82,7 +60,7 @@ export class KnowledgeBasesService {
     }
 
     // 新增一条
-    async create(data: { name: string, description?: string }) {
+    async create(data: { name: string, description?: string }, userId: number) {
         const name = data.name.trim();
         if (!name) {
             throw new BadRequestException({
@@ -91,7 +69,7 @@ export class KnowledgeBasesService {
             })
         }
         const description = data.description?.trim();
-        const ownerId = 7n; // 假设当前登录用户的 ID 是 7
+        const ownerId = BigInt(userId); // 假设当前登录用户的 ID 是 7
 
 
         const created = await this.prisma.$transaction(async (tx) => {
@@ -159,7 +137,7 @@ export class KnowledgeBasesService {
     }
 
     // 编辑
-    async update(id: number, data: { name?: string, description?: string }) {
+    async update(id: number, data: { name?: string, description?: string }, userId: number) {
         const { name, description } = data;
 
         const existing = await this.prisma.knowledgeBase.findUnique({
@@ -178,7 +156,7 @@ export class KnowledgeBasesService {
             data: {
                 name: name ?? undefined,
                 description: description ?? null,
-                updatedById: 7n,
+                updatedById: BigInt(userId),
             },
             include: {
                 owner: { select: { displayName: true } },
@@ -199,9 +177,6 @@ export class KnowledgeBasesService {
 
     // 删除
     async remove(id: number) {
-
-
-        
             const row = await this.prisma.knowledgeBase.findUnique({
                 where: { id: BigInt(id) },
                 include: {

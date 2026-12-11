@@ -1,5 +1,5 @@
 import { Modal as AntdModal, Form, Input, Upload, message } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { InboxOutlined } from '@ant-design/icons';
 import type { UploadProps } from 'antd';
 import { useForm } from "antd/es/form/Form";
@@ -10,25 +10,40 @@ const { TextArea } = Input;
 const { Dragger } = Upload;
 
 interface AddModalProps {
+    modal?: '新增' | '编辑',
     isOpen: boolean,
     changeIsOpen: (isOpen: boolean) => void,
     mutateAsync: (input: { name: string, description: string }) => Promise<KnowledgeBaseType>,
-    isPending: boolean
+    isPending: boolean,
+    editingRecord?: KnowledgeBaseType | null
 }
 
-export const AddModal = ({ isOpen, changeIsOpen, mutateAsync, isPending }: AddModalProps) => {
+export const AddModal = ({ modal = '新增', isOpen, changeIsOpen, mutateAsync, isPending, editingRecord }: AddModalProps) => {
     const [form] = useForm()
+
+    useEffect(() => {
+        if (!isOpen) return;
+        if (editingRecord) {
+            form.setFieldsValue({
+                knowledgeName: editingRecord.name,
+                desc: editingRecord.description
+            })
+        } else {
+            form.resetFields();
+        }
+    }, [isOpen, editingRecord, form])
 
     const handleOk = async () => {
         try {
-            // validateFields() 返回的是 Promise，不是立刻就能用的结果
-            // 含义是：先等校验跑完，成功才解构出 knowledgeName、desc
-            // 如果不屑await，// 得到的是 Promise，不是 { knowledgeName, desc }
-            const { knowledgeName, desc } = await form.validateFields();
-            await mutateAsync({ name: knowledgeName, description: desc })
+           
+                // validateFields() 返回的是 Promise，不是立刻就能用的结果
+                // 含义是：先等校验跑完，成功才解构出 knowledgeName、desc
+                // 如果不写await，// 得到的是 Promise，不是 { knowledgeName, desc }
+                const { knowledgeName, desc } = await form.validateFields();
+                await mutateAsync({ name: knowledgeName, description: desc });
 
-            changeIsOpen(false);
-            form.resetFields();
+                changeIsOpen(false);
+                form.resetFields();
         } catch (error: unknown) {
             // validateFields 失败表单校验失败也会进 catch，此时请求未发出，不应提示「新增失败」
             // 输入框下面 Ant Design 已经有红字了，再弹「新增失败」会让人以为接口挂了。
@@ -37,7 +52,7 @@ export const AddModal = ({ isOpen, changeIsOpen, mutateAsync, isPending }: AddMo
                 return;
             }
             message.error(
-                error instanceof Error ? error.message : '新增失败'
+                error instanceof Error ? error.message : `${modal}失败`
             );
         }
     };
@@ -49,10 +64,10 @@ export const AddModal = ({ isOpen, changeIsOpen, mutateAsync, isPending }: AddMo
 
     return <AntdModal
         className="modal"
-        title="新建知识库"
+        title={`${modal}知识库`}
         open={isOpen}
         onOk={handleOk}
-        okText='新增'
+        okText={modal === '新增' ? '新增' : '完成'}
         confirmLoading={isPending}
         onCancel={handleCancel}
         cancelText='取消'

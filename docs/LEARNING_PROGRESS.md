@@ -1,13 +1,13 @@
 # Knowvia learning and implementation progress
 
-Last observed: 2026-12-04
+Last observed: 2026-12-10
 
 ## Current position
 
-- Roadmap phase: Phase 3 — Relational data and persistent CRUD.
-- Current milestone: Week 6 — Prisma and persistence.
-- Status: Week 6 accepted on 2026-12-04. Prisma 7.10.1 persistence is in place: migrations + seed recreate `knowledge_bases` 5「产品手册」 (`documentCount` 12) and 6「公开 FAQ」 (`documentCount` 1); Nest restart keeps rows; create/delete use transactions. User also applied a follow-up migration adding Week 5 CHECK constraints; `psql` insert of `visibility = '公开'` failed with `violates check constraint "knowledge_bases_visibility_check"`. Next roadmap milestone is Week 7 authentication unless the user reprioritizes.
-- Deferred reminder: Week 1–5 concept review scheduled for **Sunday 2026-12-06** (user request 2026-12-01; earlier Week 1+2 review from 2026-11-25 is included). User on 2026-12-04 chose to rest first and review over the weekend before Week 7.
+- Roadmap phase: Phase 4 — Authentication and authorization.
+- Current milestone: Week 7 — Authentication.
+- Status: Week 7 accepted on 2026-12-10. Real server-backed authentication is in place: `sessions` table migrated, `bcryptjs` password hashing, `POST /auth/register`, `POST /auth/login` (sets `HttpOnly`, `SameSite=Lax`, `Path=/` cookie `knowvia_sid`), `GET /auth/me`, `POST /auth/logout` (deletes DB session + clears cookie), NestJS `AuthGuard` protecting `/knowledge-bases` with real `req.user.id` replacing hardcoded `7n`, and frontend `request.ts` (`credentials: 'include'`), `AuthGuard` (`useQuery` + `retry: false`), `Login` (login/register), and `HeaderUserMenu` (real user + `queryClient.clear()`). User verified end-to-end browser flow. Next roadmap milestone is Week 8 resource permissions unless the user reprioritizes.
+- Deferred reminder: Week 1–5 concept review (previously scheduled 2026-12-06) still pending if user wants to revisit.
 
 ## Observed implementation
 
@@ -82,9 +82,19 @@ Observed on 2026-11-05:
 - `docker compose up -d` started `knowvia-db` healthy on `5432`. Applied `docs/sql/01_schema.sql` + `02_seed.sql` + `03_queries.sql`.
 - Observed query results: S1 names `产品手册`, `公开 FAQ`; S2 `doc_count=12`; S3 four messages for conversation 42 ordered by `created_at`; S4 page 2 returned `b.pdf`, `a.pdf`.
 
+## Latest checks — 2026-12-10
+
+- Code inspection + user browser end-to-end confirmation:
+  - `server/prisma/schema.prisma`: `Session` model (`id String @id`, `userId`, `expiresAt`, `createdAt`, `sessions_user_id_idx`, `@@map("sessions")`); `email` unique constraint removed via migration `20261209084241_allow_duplicate_email`.
+  - `server/src/main.ts`: `enableCors({ origin: 'http://localhost:5173', credentials: true })` and `app.use(cookieParser())`.
+  - `server/src/auth/`: `AuthServer`, `AuthController`, `AuthGuard`, `AuthModule`, `dto/auth.dto.ts` implementing register (`bcryptjs` hash), login (32-byte random hex session + `HttpOnly`/`SameSite=Lax` cookie), me, logout (`deleteMany` + `clearCookie`).
+  - `server/src/knowledge-bases/`: `@UseGuards(AuthGuard)` on controller; `create`/`update` use `req.user!.id` instead of hardcoded `7n`.
+  - Frontend: `src/api/request.ts` (`credentials: 'include'`), `src/api/auth.ts`, `src/router/AuthGuard.tsx` (`useQuery` `['auth', 'me']`, `retry: false`), `src/pages/Login/index.tsx` (login + register + password confirmation), `src/components/Layout/Header/HeaderUserMenu.tsx` (real user + `logout` + `queryClient.clear()`).
+- Build check: All Week 7 frontend files passed `tsc -b` with 0 errors (pre-existing unrelated `src/api/documents.ts` mock import error remains).
+
 ## Current next task
 
-Week 6: introduce Prisma against the running Postgres, map `docs/DATA_MODEL.md` into a schema, add migrations/seed, and replace the in-memory knowledge-base repository with persistent CRUD.
+Week 8: Resource permissions (owner/editor/viewer roles enforced on the backend for knowledge bases and reflected in UI).
 
 ## Current milestone acceptance
 
@@ -122,6 +132,18 @@ Week 5:
 - [x] The entity relationships and constraints are documented and explainable. (`docs/DATA_MODEL.md` + interactive review 2026-12-01)
 - [x] Representative SQL queries return the intended results. (Docker Postgres 2026-12-01: S1–S4 matched seed expectations)
 - [x] Index choices have a stated query need. (reviewed with user: leftmost prefix; UNIQUE vs `memberships(knowledge_base_id)`, etc.)
+
+Week 6:
+
+- [x] A new database can be created from migrations and seeds. (accepted 2026-12-04)
+- [x] Data survives service restarts. (accepted 2026-12-04)
+- [x] Multi-write operations either complete together or roll back. (accepted 2026-12-04)
+
+Week 7:
+
+- [x] Passwords are never stored in plaintext. (`bcryptjs` hash cost 10; `passwordHash` omitted from responses)
+- [x] Protected APIs reject unauthenticated requests. (`AuthGuard` on `/knowledge-bases` returns 401 when cookie missing/invalid/expired)
+- [x] Login survives refresh and logout invalidates access. (user browser-confirmed register → login → refresh → create KB → logout → blocked)
 
 ## Active blockers
 
@@ -205,6 +227,12 @@ None. Week 5 complete. Local `knowvia-db` was removed so the user can recreate i
 - An unquoted mixed-case name is folded to lowercase, so `KnowledgeBase` is looked up as `knowledgebase`. The Prisma table without `@@map` is `"KnowledgeBase"` and is selected with quotes.
 - `prisma migrate dev` on a non-empty database that has no `_prisma_migrations` history stops before `CREATE TABLE`. Existing rows such as 「产品手册」 stay. Week 6 starts from `docker compose down -v`, which deletes the `knowvia_pg_data` volume.
 - Prisma 7 reads `DATABASE_URL` from `prisma.config.ts` after `import "dotenv/config"`. The URL is `postgresql://用户名:密码@主机:端口/数据库名`. A final segment of `database` looks for a database named `database`, while this compose file creates `knowvia`.
+- Passwords must use salted slow hashes (`bcryptjs`/`argon2`), never plaintext or fast hashes; bcrypt embeds algorithm, cost, and salt inside the stored hash string so `compare` can re-hash with the same salt without reversing the hash.
+- `HttpOnly` cookies prevent XSS JavaScript from reading credentials via `document.cookie`; cross-origin cookies require both frontend `credentials: 'include'` and backend CORS `credentials: true` with an explicit `origin` (never `*`).
+- `SameSite=Lax` plus JSON-only APIs mitigate CSRF; `Path=/` ensures cookies are sent to all API routes; `Secure` is enabled in production HTTPS (`NODE_ENV === 'production'`).
+- Server-side `sessions` (random 32-byte hex `id`) allow immediate logout/revocation via `deleteMany` (idempotent) + `clearCookie`; `401` means unauthenticated, `403` means authenticated without permission, `409` means data conflict.
+- NestJS `AuthGuard` (`implements CanActivate`) validates the cookie once per request and attaches `req.user` for downstream controllers; modules share providers via `exports` + `imports: [XxxModule]`.
+- Frontend `AuthGuard` restores login via `GET /auth/me` with `retry: false` (avoiding 401 retry delays) and checks `isPending` before `isError || !data`; logout calls `queryClient.clear()` so cached SPA data never leaks across accounts.
 
 ## Maintenance rules
 

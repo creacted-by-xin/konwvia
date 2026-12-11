@@ -3,12 +3,15 @@ import { AppModule } from './app.module.js';
 import { StandardSchemaValidationPipe, BadRequestException } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import "dotenv/config.js"; // 让 process.env 里有 .env 的内容
+import cookieParser  from 'cookie-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({
     origin: 'http://localhost:5173',
+    // 前端 credentials: 'include' + 后端 credentials: true 是双向握手，缺一不可。
+    credentials: true
   });
 
     // exceptionFactory：校验失败时 Nest 调用，返回要抛的异常
@@ -33,6 +36,8 @@ async function bootstrap() {
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   // 把 Swagger UI 挂到 /api。
   SwaggerModule.setup('api', app, documentFactory);
+
+  app.use(cookieParser()); // 让 req.cookies 有 cookie 的内容
 
   // 应先挂管道，再听端口：
   await app.listen(process.env.PORT ?? 3000);

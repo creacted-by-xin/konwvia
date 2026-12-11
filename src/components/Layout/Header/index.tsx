@@ -5,8 +5,10 @@ import { useNavigate } from "react-router-dom";
 import { useTabsStore } from "../../../store/useTabsStore";
 import { Popover, Space, } from 'antd';
 import HeaderUserMenu from './HeaderUserMenu';
-import './index.css';
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from 'react';
+import { me } from '../../../api/auth'
+import './index.css';
 
 // 格式化顶部时间：统一把 Date 转成“2026年6月25日 星期四 09:24:22”这种中文显示格式。
 const formatCurrentTime = (date: Date) => {
@@ -27,6 +29,12 @@ function Header() {
     const navigate = useNavigate();
     const setActive = useTabsStore((state) => state.setActive);
     const [currentTime, setCurrentTime] = useState(formatCurrentTime(new Date()));
+
+    const { data: user } = useQuery({
+            queryKey: ['auth', 'me'],
+            queryFn: ({ signal }) => me(signal),// 实际发请求的函数，传入取消信号
+            retry: false // 401 是正常未登录状态，不要重试，立刻跳登录页
+        })
 
     // 顶部时间每秒刷新一次，给后台系统一个明确的实时状态感。
     useEffect(() => {
@@ -71,8 +79,7 @@ function Header() {
                         </span>
                         {/* 用户文字信息：后续接真实接口时可以替换用户名和角色。 */}
                         <div className="user-meta">
-                            <span className="user-name">用户名</span>
-                            <span className="user-role">知识库管理员</span>
+                            <span className="user-name">{user?.displayName}</span>
                         </div>
                     </Space>
                 </Popover>
