@@ -4,7 +4,7 @@ This log records durable choices that affect future implementation. `Accepted` d
 
 ## ADR-001 — Use TypeScript across the MVP
 
-- Status: Accepted
+- Status: Superseded in part by ADR-011 (2026-12-15)
 - Date: 2026-11-01
 
 ### Decision
@@ -70,7 +70,7 @@ Object storage is designed for large binary objects, while PostgreSQL remains th
 
 ## ADR-006 — Process documents asynchronously
 
-- Status: Planned
+- Status: Superseded in part by ADR-012 (2026-12-15)
 - Date: 2026-11-01
 
 ### Decision
@@ -123,7 +123,7 @@ The initial chat flow primarily streams server output to one browser request. SS
 
 ## ADR-009 — Learn the RAG pipeline before adopting a large orchestration framework
 
-- Status: Planned
+- Status: Extended by ADR-013 (2026-12-15)
 - Date: 2026-11-01
 
 ### Decision
@@ -133,4 +133,46 @@ Implement extraction, chunking, embedding, retrieval, context assembly, generati
 ### Rationale
 
 Direct implementation makes retrieval quality, data boundaries, citations, and failure modes observable. Early framework abstraction would hide the concepts this project is intended to teach.
+
+## ADR-011 — Split business API (NestJS/TypeScript) and AI/Agent service (Python/FastAPI)
+
+- Status: Planned
+- Date: 2026-12-15
+- Supersedes: ADR-001 (for Phase 6+ AI and Agent workloads)
+
+### Decision
+
+Keep React and NestJS (`server/`, TypeScript) as the business application for authentication, RBAC permissions, knowledge-base/document/conversation CRUD, MinIO uploads, and authenticated SSE proxying. Introduce a dedicated Python service (`ai-service/`, managed with `uv`, FastAPI, and Pydantic) starting in Week 11 for document extraction/chunking, embeddings, pgvector retrieval/reranking, Agent orchestration, streaming generation, tracing, and evaluation. Enforce all external authentication and resource authorization in NestJS and pass only verified `userId`, `knowledgeBaseId`, and `objectKey` scope to `ai-service/`.
+
+### Rationale
+
+Splitting business concerns (TypeScript/NestJS) from AI/Agent workloads (Python/FastAPI) matches common production architectures and mainstream AI/Agent engineering job requirements while preserving all Phase 1–5 TypeScript investments and keeping authorization boundaries centralized.
+
+## ADR-012 — Use cross-language async job dispatch between NestJS and Python AI service
+
+- Status: Planned
+- Date: 2026-12-15
+- Supersedes: ADR-006 (BullMQ-only Node worker assumption)
+
+### Decision
+
+Keep document processing state transitions (`pending`, `processing`, `ready`, `failed`) and idempotent retry semantics managed by NestJS and PostgreSQL, but dispatch parsing and indexing jobs across the Node/Python boundary using a language-neutral Redis queue or authenticated internal async HTTP trigger/callback contract rather than a Node-only BullMQ worker.
+
+### Rationale
+
+Because extraction, chunking, and embedding execute inside `ai-service/` (Python), a language-neutral dispatch boundary avoids duplicating document-processing pipelines across two runtimes.
+
+## ADR-013 — Hand-roll the core Agent loop before introducing LangGraph and MCP
+
+- Status: Planned
+- Date: 2026-12-15
+- Extends: ADR-009
+
+### Decision
+
+Build the first Agent loop directly with native Python LLM SDKs, Pydantic tool schemas, server-injected permission context, structured-output retry, and model fallback (Week 14). Adopt LangGraph (Week 15–16) for stateful Agentic RAG, multi-agent coordination, memory budgets, and human-in-the-loop workflows, and integrate MCP (Week 17) plus Tracing and quantitative Eval (Week 18).
+
+### Rationale
+
+Writing the raw ReAct loop first ensures tool calling, error recovery, loop limits, and permission boundaries are understood from first principles before introducing stateful graph orchestration and standard tool protocols.
 

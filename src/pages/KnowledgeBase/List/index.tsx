@@ -9,6 +9,7 @@ import { AddModal } from "../../../components/Modal";
 import type { KnowledgeBaseType } from "../../../types/domain";
 import { ListKnowledgeBases, createKnowledgeBase, updateKnowledgeBase, removeKnowledgeBase } from "../../../api/knowledgeBases";
 import { formatDateTime } from "../../../utils/formatDate";
+import { MembersDrawer } from "../../../components/MembersDrawer";
 import './index.css';
 
 const items = [
@@ -41,6 +42,9 @@ function KnowledgeBaseList() {
     const [sortBy, setSortBy] = useState<'documentCount' | 'createdAt' | 'updatedAt'>('updatedAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [editingRecord, setEditingRecord] = useState<KnowledgeBaseType | null>()
+    //查看用户是哪个知识库
+    const [membersKb, setMembersKb]  = useState<KnowledgeBaseType | null>(null);
+    const [openUsers, setOpenUsers] = useState<boolean>(false)
 
     // 	isFetching当前是否正在请求，包括重新获取
     // refetch	主动重新获取当前查询
@@ -165,44 +169,50 @@ function KnowledgeBaseList() {
         {
             title: '操作',
             key: 'action',
-            render: (_, record) => (
-                <Space size="medium">
-                    <a onClick={() => onClickEntry(record)}>进入</a>
-                    <a onClick={() => {
-                        setEditingRecord(record)
-                        setModal('编辑');
-                        setIsOpen(true);
-                        onClickUpdate()
-                    }}>编辑</a>
-                    <a onClick={() => onClickDelete(record)}>删除</a>
-                </Space>
-            ),
+            render: (_, record) => {
+                const canEditor = record.role === 'owner' || record.role === 'editor';
+                const canDelete = record.role === 'owner';
+                return (
+
+                    <Space size="medium">
+                        <a onClick={() => onClickEntry(record)}>进入</a>
+                        {canEditor && <a onClick={() => {
+                            setEditingRecord(record)
+                            setModal('编辑');
+                            setIsOpen(true);
+                        }}>编辑</a>}
+                        {canDelete && <a onClick={() => onClickDelete(record)}>删除</a>}
+                        <a onClick={()=> onClickUsers(record)}>用户</a>
+                    </Space>
+                )
+            },
         },
     ];
 
-    function onClickUpdate() {
-
+    function onClickUsers(record: KnowledgeBaseType) {
+        setMembersKb(record);
+        setOpenUsers(true)
     };
 
     function onClickDelete(record: KnowledgeBaseType) {
         Modal.confirm({
-        title: '确认删除知识库',
-        content: `确定要删除「${record.name}」吗？删除后关联文档和对话也将一并清除，不可恢复。`,
-        okText: '确认删除',
-        okType: 'danger', // 按钮变红，警示高危操作
-        cancelText: '取消',
-        centered: true,
-        onOk: async () => {
-            try {
-                await removeMutaiton.mutateAsync(record.id);
-                message.success('删除成功');
-            } catch (error: unknown) {
-                message.error(
-                    error instanceof Error ? error.message : '删除失败'
-                );
-            }
-        },
-    });
+            title: '确认删除知识库',
+            content: `确定要删除「${record.name}」吗？删除后关联文档和对话也将一并清除，不可恢复。`,
+            okText: '确认删除',
+            okType: 'danger', // 按钮变红，警示高危操作
+            cancelText: '取消',
+            centered: true,
+            onOk: async () => {
+                try {
+                    await removeMutaiton.mutateAsync(record.id);
+                    message.success('删除成功');
+                } catch (error: unknown) {
+                    message.error(
+                        error instanceof Error ? error.message : '删除失败'
+                    );
+                }
+            },
+        });
 
     }
 
@@ -242,6 +252,7 @@ function KnowledgeBaseList() {
 
     return (
         <div className="KnowledgeBaseListPage">
+            <MembersDrawer  openUsers={openUsers} onClose={() => setOpenUsers(false)} membersKb={membersKb}/>
             <h1 className="title">
                 <Tabs defaultActiveKey="1" items={items} />
             </h1>

@@ -1,4 +1,4 @@
-import type { KnowledgeBaseType } from '../types/domain';
+import type { KnowledgeBaseType, KnowledgeBaseRole, KnowledgeBaseMemberType } from '../types/domain';
 // import { mockKnowledgeBases } from '../mocks/knowledgeBases';
 import { request } from './request';
 
@@ -14,7 +14,14 @@ interface knowledgeBaseListResult {
     pageSize: number
 }
 
-// 新增
+interface KnowledgeBaseMembersResult {
+    items: KnowledgeBaseMemberType[],
+    total: number,
+    page: number,
+    pageSize: number
+}
+
+// 新增知识库
 export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Promise<KnowledgeBaseType> {
     return request('/knowledge-bases', {
         method: 'POST',
@@ -22,7 +29,7 @@ export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Prom
     })
 }
 
-// 更新
+// 更新知识库
 export async function updateKnowledgeBase(id: number, input: { name?: string, description?: string }): Promise<KnowledgeBaseType> {
     return request(`/knowledge-bases/${id}`, {
         method: 'PATCH',
@@ -30,7 +37,7 @@ export async function updateKnowledgeBase(id: number, input: { name?: string, de
     })
 };
 
-// 删除
+// 删除知识库
 export async function removeKnowledgeBase(id: number): Promise<KnowledgeBaseType> {
     return request(`/knowledge-bases/${id}`, {
         method: 'DELETE',
@@ -75,15 +82,15 @@ export async function removeKnowledgeBase(id: number): Promise<KnowledgeBaseType
 // }
 
 
-// 查询知识库函数，返回全部知识库
+// 查询全部知识库
 export async function ListKnowledgeBases(signal: AbortSignal,
-    query: { page: number, pageSize: number, q?: string, sortBy: 'documentCount' | 'createdAt' | 'updatedAt' , sortOrder: 'asc' | 'desc'} )
+    query: { page: number, pageSize: number, q?: string, sortBy: 'documentCount' | 'createdAt' | 'updatedAt', sortOrder: 'asc' | 'desc' })
     : Promise<knowledgeBaseListResult> {
     const params = new URLSearchParams({
         page: String(query.page),
         pageSize: String(query.pageSize),
         sortBy: query.sortBy,
-        sortOrder:  query.sortOrder
+        sortOrder: query.sortOrder
     })
     // page、pageSize、sortBy、sortOrder 每次请求都有值，所以直接放进构造函数。q 是可选的：没有搜索词时，URL 里就不该出现这个参数。
     if (query.q) params.set('q', query.q);
@@ -91,7 +98,7 @@ export async function ListKnowledgeBases(signal: AbortSignal,
     return request(`/knowledge-bases?${params.toString()}`, { signal });
 }
 
-// —— 单条详情，按 id 取某一个知识库
+// 单条详情，按 id 取某一个知识库
 export async function getKnowledgeBase(
     id: number,
     signal: AbortSignal
@@ -99,3 +106,43 @@ export async function getKnowledgeBase(
     return request(`/knowledge-bases/${id}`, { signal })
 }
 
+// 查询知识库成员
+export async function getKnowledgeBaseMembers(signal: AbortSignal,
+    query: { page: number, pageSize: number, q?: string },  kbId: number,)
+    : Promise<KnowledgeBaseMembersResult> {
+        const params = new URLSearchParams({
+        page: String(query.page),
+        pageSize: String(query.pageSize),
+
+    })
+    // page、pageSize每次请求都有值，所以直接放进构造函数。q 是可选的：没有搜索词时，URL 里就不该出现这个参数。
+    if (query.q) params.set('q', query.q);
+
+    return request(`/knowledge-bases/${kbId}/members?${params.toString()}`, { signal })
+}
+
+// 增加知识库成员
+export async function addKnowledgeBaseMembers(kbId: number, data: { account: string, role: KnowledgeBaseRole })
+    : Promise<KnowledgeBaseMemberType>{
+    return request(`/knowledge-bases/${kbId}/members`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    })
+}
+
+// 更新知识库成员
+export async function updateKnowledgeBaseMembers(kbId: number, memberUserId: number, target: KnowledgeBaseRole)
+    : Promise<KnowledgeBaseMemberType> {
+    return request(`/knowledge-bases/${kbId}/members/${memberUserId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: target }),
+    })
+}
+
+// 删除知识库成员
+export async function removeKnowledgeBaseMembers(kbId: number, memberUserId: number)
+    : Promise<KnowledgeBaseMemberType> {
+    return request(`/knowledge-bases/${kbId}/members/${memberUserId}`, {
+        method: 'DELETE',
+    })
+}

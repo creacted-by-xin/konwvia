@@ -26,7 +26,7 @@ export async function listDocuments(signal: AbortSignal,kbId: number,
 }
 
 // 删除文档
-export async function removeDocument( kbId: number, dcId: number): Promise<DocumentsListResult>{
+export async function removeDocument( query:{page: number, pageSize: number, q?: string}, kbId: number, dcId: number): Promise<DocumentsListResult>{
 
     return request(`/knowledge-bases/${kbId}/documents/${dcId}`,{
         method: 'DELETE'

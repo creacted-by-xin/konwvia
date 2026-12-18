@@ -7,14 +7,27 @@ export interface UserType {
     updatedAt: string;
 }
 
+export type KnowledgeBaseVisibility = 'public' | 'private';
+export type KnowledgeBaseRole = 'owner' | 'editor' | 'viewer';
+
 export interface KnowledgeBaseType {
     id: number;
     name: string;
     description: string;
     documentCount: number;
+    visibility: KnowledgeBaseVisibility,
+    role: KnowledgeBaseRole | null,
     createdBy: string;
     createdAt: string;
     updatedAt: string;
+}
+
+export interface KnowledgeBaseMemberType {
+    userId: number,
+    account: string,
+    displayName: string,
+    role: KnowledgeBaseRole,
+    createdAt: string
 }
 
 export interface DocumentType {
